@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Bram and the Warming Crystals — 布拉姆与暖晶</title>
+<meta name="description" content="A tiny dwarf thaws a frozen underground city with warming crystals. Meshy #SomeonesSanta Wish #9.">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.min.js"}}
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- HUD: stone plaque bar -->
+<header id="hud" class="hidden">
+  <div class="plaque">
+    <div class="stat"><span class="ico amber">◆</span><span id="hud-shards">0</span><label>Crystals 暖晶</label></div>
+    <div class="stat"><span class="ico warm">✦</span><span id="hud-thawed">0/6</span><label>Districts 街区</label></div>
+    <div class="stat"><span class="ico gold">♛</span><span id="hud-treasures">0/2</span><label>Treasures 宝藏</label></div>
+    <div class="stat timer"><span class="ico">◷</span><span id="hud-time">3:00</span><label>Festival Bell 钟声</label></div>
+    <button id="btn-mute" aria-label="Mute sound">♪</button>
+  </div>
+  <div id="objective">Gather warming-crystal shards, then thaw the frozen lamps.<span>收集暖晶碎片，点亮冰封路灯，解冻整座地下城。</span></div>
+</header>
+
+<div id="prompt" class="hidden"></div>
+<div id="toast" class="hidden"></div>
+
+<!-- Touch controls -->
+<div id="touch" class="hidden">
+  <div id="joystick"><div id="stick"></div></div>
+  <button id="btn-interact" aria-label="Interact">E</button>
+</div>
+
+<!-- Start plaque -->
+<section id="screen-start" class="screen">
+  <div class="card">
+    <p class="wish">Meshy #SomeonesSanta · Wish #9</p>
+    <h1>Bram and the<br>Warming Crystals</h1>
+    <p class="subtitle">布拉姆与暖晶 · 解冻冰封的地下城</p>
+    <p class="how">The underground city is frozen solid, its festive treasures trapped in ice.
+      Gather <b class="amber">warming-crystal shards ◆</b>, place them at the frozen lamps,
+      and relight every district before the festival bell tolls.</p>
+    <p class="how zh">收集暖晶碎片，安放到冰封路灯上，赶在节日钟声前解冻六个街区，释放冰里的宝藏。</p>
+    <p class="keys"><span>WASD / ←↑→↓</span> move 移动 &nbsp;·&nbsp; <span>E</span> thaw 解冻 &nbsp;·&nbsp; touch joystick 摇杆</p>
+    <button id="btn-start" class="big">Begin the Thaw 开始解冻</button>
+    <p id="loading" class="loading">Carving the cavern… 正在开凿洞窟</p>
+  </div>
+</section>
+
+<!-- End plaque -->
+<section id="screen-end" class="screen hidden">
+  <div class="card">
+    <p class="wish" id="end-kicker">The festival bell tolls</p>
+    <h1 id="end-title">The City Glows Again</h1>
+    <p class="subtitle" id="end-subtitle">地下城重新亮起来了</p>
+    <div id="end-grade">S</div>
+    <div class="end-stats">
+      <div><span id="end-districts">6/6</span><label>Districts thawed 解冻街区</label></div>
+      <div><span id="end-treasures">2/2</span><label>Treasures freed 宝藏</label></div>
+      <div><span id="end-time">0:00</span><label>Time 用时</label></div>
+    </div>
+    <button id="btn-restart" class="big">Play Again 再来一局</button>
+  </div>
+</section>
+
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
