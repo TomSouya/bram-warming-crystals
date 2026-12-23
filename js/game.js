@@ -248,7 +248,10 @@ async function buildCity() {
     lamp.position.set(nx, 0, nz); scene.add(lamp);
     const shell = new THREE.Mesh(new THREE.ConeGeometry(.85, 3.9, 8), M.ice.clone());
     shell.position.set(nx, 1.95, nz); scene.add(shell);
-    const light = new THREE.PointLight(0xffb45e, 0, 15, 1.7); light.visible = false;
+    // Keep every lamp light in the scene from the first frame (intensity 0 while frozen).
+    // Toggling light.visible on thaw changes the point-light count and forces Three.js
+    // to recompile every material's shader program, which caused a severe hitch per lamp.
+    const light = new THREE.PointLight(0xffb45e, 0, 15, 1.7);
     light.position.set(nx, 3.1, nz); scene.add(light);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({
       map: glowTexture(), color: 0xffc478, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -730,7 +733,7 @@ function update(dt, t) {
     n.shell.material.opacity = .26 * (1 - k);
     n.shell.scale.setScalar(Math.max(.001, 1 - k * .92));
     n.shell.visible = k < .98;
-    n.light.visible = k > .01; n.light.intensity = 26 * k;
+    n.light.intensity = 26 * k;
     n.glow.material.opacity = .8 * k;
     n.disc.material.color.setRGB(lerp(.62, 1, k), lerp(.83, .62, k), lerp(.94, .28, k));
     n.disc.material.opacity = lerp(.2, .13, k);
@@ -839,6 +842,7 @@ const bootT = performance.now();
   try {
     await buildCity();
     await buildPlayer();
+    renderer.compile(scene, camera); // compile all shader programs during loading, not mid-game
     state.phase = 'ready';
     els.loading.textContent = 'The cavern is ready. 洞窟已就绪';
     camera.position.set(0, 11.5, 19);
