@@ -209,8 +209,13 @@ let centralCrystal = null, centralLight = null, centralShell = null;
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const modelCache = {};
 async function loadModel(name) {
-  if (!modelCache[name]) modelCache[name] = (await loader.loadAsync(`models/${name}.glb`)).scene;
-  return modelCache[name].clone(true);
+  if (!modelCache[name]) modelCache[name] = await loader.loadAsync(`models/${name}.glb`);
+  return modelCache[name].scene.clone(true);
+}
+async function loadCharacter() {
+  // Skinned mesh: never clone (clone would keep the original skeleton).
+  if (!modelCache.charactor) modelCache.charactor = await loader.loadAsync('models/charactor.glb');
+  return modelCache.charactor;
 }
 function fitHeight(obj, targetH) {
   const box = new THREE.Box3().setFromObject(obj);
@@ -364,22 +369,50 @@ function updateBursts(dt) {
 }
 
 /* ---------- player (Bram + staff) ---------- */
-const player = { group: new THREE.Group(), body: null, staff: null, pos: new THREE.Vector3(0, 0, 8.5), heading: Math.PI, walkPhase: 0, moving: false };
+const player = { group: new THREE.Group(), body: null, staff: null, pos: new THREE.Vector3(0, 0, 8.5),
+  heading: Math.PI, moving: false, moveMag: 0, mixer: null, actions: {}, currentAction: null, actionLock: 0 };
+function setAction(name, fade = .22) {
+  const next = player.actions[name];
+  if (!next || player.currentAction === next) return;
+  next.reset(); next.setLoop(THREE.LoopRepeat); next.enabled = true;
+  if (player.currentAction) player.currentAction.crossFadeTo(next, fade, false);
+  next.play();
+  player.currentAction = next;
+}
+function playOnce(name) {
+  const next = player.actions[name];
+  if (!next) return;
+  next.reset(); next.setLoop(THREE.LoopOnce); next.clampWhenFinished = true; next.enabled = true;
+  if (player.currentAction && player.currentAction !== next) player.currentAction.crossFadeTo(next, .12, false);
+  next.play();
+  player.currentAction = next;
+  player.actionLock = next.getClip().duration;
+}
 async function buildPlayer() {
-  const bram = fitHeight(await loadModel('charactor'), 1.58);
+  const gltf = await loadCharacter();
+  const bram = fitHeight(gltf.scene, 1.58);
+  bram.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
   player.body = new THREE.Group(); player.body.add(bram); player.group.add(player.body);
+  player.mixer = new THREE.AnimationMixer(bram);
+  for (const clip of gltf.animations) player.actions[clip.name] = player.mixer.clipAction(clip);
+  setAction('Idle', 0);
+  // staff gripped in the left hand bone, so it follows arm swing / interact / celebrate
   const staff = fitHeight(await loadModel('staff'), 1.78);
   player.staff = new THREE.Group(); player.staff.add(staff);
-  player.staff.position.set(.52, .02, .18); player.staff.rotation.z = -.1; player.staff.rotation.x = .06;
-  player.group.add(player.staff);
+  const hand = bram.getObjectByName('HandL');
+  const inv = 1 / bram.scale.x;
+  player.staff.scale.setScalar(inv);
+  player.staff.position.set(.03, -.62, .02);
+  player.staff.rotation.set(.05, 0, -.08);
+  hand.add(player.staff);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.62, 24),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .34, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02; player.group.add(shadow);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({
     map: glowTexture(), color: 0xffb45e, transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending }));
-  halo.scale.setScalar(2.1); halo.position.set(.5, 1.55, .18); player.group.add(halo);
+  halo.scale.setScalar(2.1); halo.position.set(0, 1.62, 0); player.staff.add(halo);
   const lampLight = new THREE.PointLight(0xffa63d, 7, 8.5, 1.8);
-  lampLight.position.set(.5, 1.6, .2); player.group.add(lampLight);
+  lampLight.position.set(0, 1.65, 0); player.staff.add(lampLight);
   player.group.position.copy(player.pos);
   player.group.rotation.y = player.heading;
   scene.add(player.group);
@@ -561,6 +594,7 @@ function interact() {
 function thawNode(n) {
   n.thawed = true; n.thawT = 0.0001; state.thawed++;
   n.socket.visible = true;
+  playOnce('Interact');
   AudioFX.thaw();
   burst(n.x, 2.6, n.z, 0xbfe3f2, 55, 4.2, 1.0, .15);       // ice shards
   burst(n.x, 3.1, n.z, 0xffc478, 60, 3.4, 1.35, .17);      // warm sparks
@@ -590,6 +624,7 @@ function thawNode(n) {
 }
 function collectTreasure(t) {
   t.collected = true; state.treasures++;
+  playOnce('Interact');
   AudioFX.treasure();
   burst(t.x, 1.5, t.z, 0xffd9a0, 80, 4.6, 1.4, .18);
   toast(`${t.name} freed! ♛ ${t.zh}`, 3200);
@@ -618,6 +653,7 @@ function endScreen(won) {
 function winGame() {
   if (state.phase !== 'playing') return;
   state.phase = 'won';
+  playOnce('Celebrate');
   AudioFX.bell();
   // central crystal erupts with light
   let fw = 0;
@@ -665,6 +701,7 @@ function update(dt, t) {
   if (state.phase === 'playing') {
     const iv = inputVector();
     player.moving = iv.mag > .08;
+    player.moveMag = iv.mag;
     if (player.moving) {
       const speed = 6.4 * iv.mag;
       player.pos.x += iv.x * speed * dt;
@@ -674,7 +711,6 @@ function update(dt, t) {
       while (dh > Math.PI) dh -= Math.PI * 2;
       while (dh < -Math.PI) dh += Math.PI * 2;
       player.heading += dh * Math.min(1, dt * 11);
-      player.walkPhase += dt * 10.5 * iv.mag;
       stepAcc += dt * iv.mag;
       if (stepAcc > .34) { stepAcc = 0; AudioFX.step(); }
     }
@@ -702,16 +738,13 @@ function update(dt, t) {
       }
     }
   }
-  // walk animation (procedural, no skeleton)
+  // skeletal animation: Idle / Walk loops, Interact / Celebrate one-shots
   if (!player.body) { updatePrompt(); return; }
-  const wp = player.walkPhase;
-  const bob = player.moving ? Math.abs(Math.sin(wp)) * .11 : Math.sin(t * 1.8) * .018;
-  player.body.position.y = bob;
-  player.body.rotation.z = player.moving ? Math.sin(wp) * .085 : 0;
-  player.body.rotation.x = player.moving ? .07 + Math.sin(wp * 2) * .02 : 0;
-  if (player.staff) {
-    player.staff.rotation.x = .06 + (player.moving ? Math.sin(wp) * .16 : Math.sin(t * 1.8) * .02);
-    player.staff.position.y = .02 + (player.moving ? Math.abs(Math.cos(wp)) * .07 : 0);
+  if (player.mixer) {
+    if (player.actionLock > 0) player.actionLock -= dt;
+    else if (state.phase !== 'won') setAction(player.moving && state.phase === 'playing' ? 'Walk' : 'Idle');
+    if (player.actions.Walk) player.actions.Walk.timeScale = .75 + player.moveMag * .65;
+    player.mixer.update(dt);
   }
   player.group.position.copy(player.pos);
   player.group.rotation.y = player.heading;
@@ -860,6 +893,8 @@ const bootT = performance.now();
 window.__game = {
   state, player, nodes, treasures, shards, keys,
   get fps() { return fps; },
+  get anim() { return player.currentAction ? player.currentAction.getClip().name : null; },
+  clips: () => Object.keys(player.actions),
   loadMs: () => Math.round(performance.now() - bootT),
   start: startGame,
   teleport(x, z) { player.pos.set(x, 0, z); },

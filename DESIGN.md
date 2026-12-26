@@ -23,4 +23,4 @@ Meshy #SomeonesSanta Wish #9「Thaw the frozen city」游戏赛道参赛作。
 
 ## 资产
 
-六个 Meshy 模型（布拉姆/木杖/暖晶簇/冰封宝藏/奶油杯/路灯）减面压缩版，meshopt+webp；场景建筑与粒子代码程序化生成（石纹/地面 canvas 纹理）。
+六个 Meshy 模型（布拉姆/木杖/暖晶簇/冰封宝藏/奶油杯/路灯）减面压缩版，meshopt+webp；场景建筑与粒子代码程序化生成（石纹/地面 canvas 纹理）。布拉姆带 17 根骨骼与 Idle/Walk/Interact/Celebrate 四个动作（本地程序化蒙皮权重，木杖绑左手骨骼）。
