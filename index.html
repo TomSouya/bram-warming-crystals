@@ -22,6 +22,7 @@
     <div class="stat"><span class="ico amber">◆</span><span id="hud-shards">0</span><label>Crystals 暖晶</label></div>
     <div class="stat"><span class="ico gold" id="hud-stars">0/18</span><label>Stars 星</label></div>
     <div class="stat timer"><span class="ico">◷</span><span id="hud-time">1:15</span><label>Festival Bell 钟声</label></div>
+    <button id="btn-pause" aria-label="Pause">❚❚</button>
     <button id="btn-mute" aria-label="Mute sound">♪</button>
   </div>
   <div id="coldbar" class="hidden"><div id="coldfill"></div><label>Warmth 体温</label></div>
@@ -47,7 +48,7 @@
     <p class="how">Six frozen districts. Six warming crystals. Learn a new trick in every district,
       free the festive treasures trapped in the ice, and relight the great crystal before the bell tolls.</p>
     <p class="how zh">六个冰封街区，六枚暖晶。每一关学一种新的解冻方法，释放冰里的节日宝藏，最后点亮中央大暖晶。</p>
-    <p class="keys"><span>WASD / ←↑→↓</span> move 移动 &nbsp;·&nbsp; <span>E</span> interact 互动 &nbsp;·&nbsp; touch joystick 摇杆</p>
+    <p class="keys"><span>WASD / ←↑→↓</span> move 移动 &nbsp;·&nbsp; <span>E</span> interact 互动 &nbsp;·&nbsp; <span>Esc</span> pause 暂停 &nbsp;·&nbsp; touch joystick 摇杆</p>
     <div id="level-select" class="level-select" aria-label="Choose a level"></div>
     <div class="row">
       <button id="btn-start" class="big">Continue 继续</button>
@@ -90,6 +91,21 @@
       <button id="btn-retry" class="link">Retry 重试本关</button>
       <button id="btn-levels" class="link">Levels 选关</button>
     </div>
+  </div>
+</section>
+
+<!-- Pause plaque -->
+<section id="screen-pause" class="screen hidden">
+  <div class="card">
+    <p class="wish" id="pause-level">Level 1</p>
+    <h1>Paused</h1>
+    <p class="subtitle">暂停 · 钟声暂时停下了</p>
+    <div class="row">
+      <button id="btn-resume" class="big">Continue 继续</button>
+      <button id="btn-pause-retry" class="link">Retry 重试本关</button>
+      <button id="btn-pause-levels" class="link">Levels 选关</button>
+    </div>
+    <p class="keys"><span>Esc</span> resume 继续游戏</p>
   </div>
 </section>
 

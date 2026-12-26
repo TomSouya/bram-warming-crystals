@@ -734,7 +734,7 @@ const state = {
   phase: 'loading', // loading | ready | intro | playing | complete | failed | tune
   level: 0, shards: 0, elapsed: 0, timeLeft: 0, cold: 100, coldEmpty: false,
   hit: false, usedPity: false, cupCarrying: false, cupDropped: false, cupDelivered: false,
-  sequencePerfect: true, pendingComplete: false, frozenTime: false, finale: false,
+  sequencePerfect: true, pendingComplete: false, frozenTime: false, finale: false, paused: false,
   windTimer: 12, windGust: 0, windDir: 0, shownTime: -1,
   seq: { active: false, demo: false, t: 0, lastStep: -1, order: [0, 1, 2, 3], progress: 0, done: false },
 };
@@ -747,7 +747,7 @@ const els = {
   time: $('hud-time'), timerBox: document.querySelector('.timer'), objective: $('objective'),
   coldbar: $('coldbar'), coldfill: $('coldfill'), wind: $('wind'), windArrow: document.querySelector('#wind b'),
   prompt: $('prompt'), toast: $('toast'), touch: $('touch'), frost: $('frost'),
-  start: $('screen-start'), intro: $('screen-intro'), result: $('screen-result'), atlas: $('screen-atlas'),
+  start: $('screen-start'), intro: $('screen-intro'), result: $('screen-result'), atlas: $('screen-atlas'), pause: $('screen-pause'),
   levelSelect: $('level-select'), loading: $('loading'),
   introNum: $('intro-num'), introName: $('intro-name'), introNameZh: $('intro-name-zh'),
   introGoal: $('intro-goal'), introStars: $('intro-stars'),
@@ -859,7 +859,7 @@ function objectiveText() {
 
 /* ---------- screens ---------- */
 function hideScreens() {
-  for (const s of [els.start, els.intro, els.result, els.atlas]) s.classList.add('hidden');
+  for (const s of [els.start, els.intro, els.result, els.atlas, els.pause]) s.classList.add('hidden');
 }
 function renderLevelSelect() {
   els.levelSelect.innerHTML = '';
@@ -972,10 +972,24 @@ function showResult(ok, stars, opts = {}) {
 
 /* ---------- input ---------- */
 const keys = new Set();
+function setPaused(v) {
+  if (state.phase !== 'playing') v = false;
+  state.paused = v;
+  els.pause.classList.toggle('hidden', !v);
+  if (v) {
+    const L = LEVELS[state.level];
+    $('pause-level').textContent = `Level ${state.level + 1} · ${L.nameEn} ${L.nameZh}`;
+    keys.clear(); joy.active = false; joy.dx = joy.dy = 0;
+  }
+}
 addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+  if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
+    if (state.phase === 'playing') setPaused(!state.paused);
+    return;
+  }
   keys.add(e.key.toLowerCase());
-  if ((e.key === 'e' || e.key === 'E' || e.key === ' ') && state.phase === 'playing') interact();
+  if ((e.key === 'e' || e.key === 'E' || e.key === ' ') && state.phase === 'playing' && !state.paused) interact();
   if (e.key === 'Enter') {
     if (state.phase === 'ready') showIntro(Math.min(DISTRICTS - 1, save.unlocked - 1));
     else if (state.phase === 'intro') { AudioFX.init(); enterPlaying(); }
@@ -999,7 +1013,7 @@ const joy = { active: false, dx: 0, dy: 0, id: null };
     if (len > R) { dx = dx / len * R; dy = dy / len * R; }
     joy.dx = dx / R; joy.dy = dy / R; setStick(dx, dy);
   }
-  $('btn-interact').addEventListener('pointerdown', e => { e.preventDefault(); if (state.phase === 'playing') interact(); });
+  $('btn-interact').addEventListener('pointerdown', e => { e.preventDefault(); if (state.phase === 'playing' && !state.paused) interact(); });
 })();
 
 function inputVector() {
@@ -1023,6 +1037,10 @@ $('btn-intro-back').addEventListener('click', showStart);
 $('btn-next').addEventListener('click', () => { if (state.level < DISTRICTS - 1) showIntro(state.level + 1); });
 $('btn-retry').addEventListener('click', () => { AudioFX.init(); prepareLevel(state.level); enterPlaying(); });
 $('btn-levels').addEventListener('click', showStart);
+$('btn-pause').addEventListener('click', () => { if (state.phase === 'playing') setPaused(!state.paused); });
+$('btn-resume').addEventListener('click', () => setPaused(false));
+$('btn-pause-retry').addEventListener('click', () => { setPaused(false); AudioFX.init(); prepareLevel(state.level); enterPlaying(); });
+$('btn-pause-levels').addEventListener('click', () => { setPaused(false); showStart(); });
 $('btn-mute').addEventListener('click', e => {
   AudioFX.muted = !AudioFX.muted;
   e.currentTarget.classList.toggle('muted', AudioFX.muted);
@@ -1041,7 +1059,7 @@ function prepareLevel(idx) {
   state.shards = 0; state.cold = 100; state.coldEmpty = false;
   state.hit = false; state.usedPity = false;
   state.cupCarrying = false; state.cupDropped = false; state.cupDelivered = false;
-  state.sequencePerfect = true; state.pendingComplete = false;
+  state.sequencePerfect = true; state.pendingComplete = false; state.paused = false;
   state.frozenTime = false; state.finale = false;
   state.windTimer = 12; state.windGust = 0; state.windDir = rnd() * Math.PI * 2;
   state.seq = { active: false, demo: false, t: 0, lastStep: -1, order: shuffle([0, 1, 2, 3]), progress: 0, done: false };
@@ -1295,9 +1313,12 @@ function checkGoal() {
 function queueComplete(ms = 900) {
   if (state.pendingComplete || state.phase !== 'playing') return;
   state.pendingComplete = true;
-  setTimeout(() => {
-    if (state.phase === 'playing' && state.pendingComplete) completeLevel();
-  }, ms);
+  const fire = () => {
+    if (state.phase !== 'playing' || !state.pendingComplete) return;
+    if (state.paused) { setTimeout(fire, 300); return; }
+    completeLevel();
+  };
+  setTimeout(fire, ms);
 }
 
 function computeStars() {
@@ -1616,7 +1637,7 @@ function easeOut(x) { return 1 - Math.pow(1 - x, 3); }
 
 function update(dt, t) {
   const L = LEVELS[state.level];
-  const playing = state.phase === 'playing';
+  const playing = state.phase === 'playing' && !state.paused;
 
   if (playing) {
     if (L.wind) updateWind(dt);
@@ -1668,10 +1689,10 @@ function update(dt, t) {
 
   if (player.mixer) {
     if (player.actionLock > 0) player.actionLock -= dt;
-    else if (state.phase === 'playing') setAction(player.moving ? 'Walk' : 'Idle');
+    else if (state.phase === 'playing' && !state.paused) setAction(player.moving ? 'Walk' : 'Idle');
     else if (state.phase !== 'complete' && state.phase !== 'failed') setAction('Idle');
     if (player.actions.Walk) player.actions.Walk.timeScale = .75 + player.moveMag * .65;
-    player.mixer.update(dt);
+    if (!state.paused) player.mixer.update(dt);
   }
   player.group.position.copy(player.pos);
   player.group.rotation.y = player.heading;
