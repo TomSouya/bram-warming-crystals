@@ -388,7 +388,7 @@ function playOnce(name) {
   player.currentAction = next;
   player.actionLock = next.getClip().duration;
 }
-const STAFF_TUNE = { x: -.09, y: -.62, z: -.02, rx: .05, rz: -.08, s: 1 };
+const STAFF_TUNE = { x: -0.21, y: -0.7, z: -0.35, rx: 0.62, rz: -0.2, s: 0.82 };
 function applyStaffTune() {
   if (!player.staff) return;
   player.staff.position.set(STAFF_TUNE.x, STAFF_TUNE.y, STAFF_TUNE.z);
