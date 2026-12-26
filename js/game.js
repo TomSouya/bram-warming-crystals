@@ -388,6 +388,13 @@ function playOnce(name) {
   player.currentAction = next;
   player.actionLock = next.getClip().duration;
 }
+const STAFF_TUNE = { x: -.09, y: -.62, z: -.02, rx: .05, rz: -.08, s: 1 };
+function applyStaffTune() {
+  if (!player.staff) return;
+  player.staff.position.set(STAFF_TUNE.x, STAFF_TUNE.y, STAFF_TUNE.z);
+  player.staff.rotation.set(STAFF_TUNE.rx, 0, STAFF_TUNE.rz);
+  player.staff.scale.setScalar((player.staffBaseScale || 1) * STAFF_TUNE.s);
+}
 async function buildPlayer() {
   const gltf = await loadCharacter();
   const bram = fitHeight(gltf.scene, 1.58);
@@ -401,9 +408,8 @@ async function buildPlayer() {
   player.staff = new THREE.Group(); player.staff.add(staff);
   const hand = bram.getObjectByName('HandL');
   const inv = 1 / bram.scale.x;
-  player.staff.scale.setScalar(inv);
-  player.staff.position.set(.03, -.62, .02);
-  player.staff.rotation.set(.05, 0, -.08);
+  player.staffBaseScale = inv;
+  applyStaffTune();
   hand.add(player.staff);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.62, 24),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .34, depthWrite: false }));
@@ -818,6 +824,10 @@ function update(dt, t) {
     const a = t * .07;
     desired.set(Math.sin(a) * 19, 11.5, Math.cos(a) * 19);
   }
+  if (params.has('tune')) {
+    focus.copy(player.pos).add(new THREE.Vector3(0, 1, 0));
+    desired.copy(player.pos).add(new THREE.Vector3(2.4, 1.8, -4.8));
+  }
   camera.position.lerp(desired, Math.min(1, dt * (state.phase === 'playing' ? 3.2 : 1.4)));
   camTarget.lerp(focus, Math.min(1, dt * 4));
   if (shake > .001) {
@@ -869,6 +879,48 @@ function loop() {
   if (now - fpsT >= 1000) { fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; }
 }
 
+/* ---------- staff tuning panel (?tune=1) ---------- */
+function buildTunePanel() {
+  els.start.classList.add('hidden');
+  camera.position.set(player.pos.x + 2.4, 1.8, player.pos.z - 4.8);
+  camTarget.copy(player.pos).add(new THREE.Vector3(0, 1, 0));
+  const panel = document.createElement('div');
+  panel.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:99;background:rgba(16,24,40,.92);' +
+    'color:#f3e5c8;padding:12px 14px;border-radius:12px;font:13px/1.5 sans-serif;width:250px;max-width:80vw';
+  panel.innerHTML = '<b>木杖位置调整</b><div id="tune-poses" style="margin:6px 0"></div><div id="tune-sliders"></div>' +
+    '<div id="tune-read" style="margin-top:6px;word-break:break-all"></div>' +
+    '<button id="tune-copy" style="margin-top:6px;padding:6px 12px;border-radius:8px;border:0;background:#ffb45e;font-weight:700">复制参数发给 ker</button>';
+  document.body.appendChild(panel);
+  const poses = panel.querySelector('#tune-poses');
+  for (const name of ['Idle', 'Walk', 'Interact', 'Celebrate']) {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.style.cssText = 'margin-right:6px;padding:5px 9px;border-radius:8px;border:0;background:#2c3e5c;color:#f3e5c8';
+    b.onclick = () => { if (name === 'Idle' || name === 'Walk') { player.actionLock = 1e9; setAction(name); } else playOnce(name); };
+    poses.appendChild(b);
+  }
+  const defs = [['x', '左右', -.35, .35, .005], ['y', '上下(握点)', -1.1, -.1, .01], ['z', '前后', -.35, .35, .005],
+    ['rx', '前后倾', -.8, .8, .02], ['rz', '左右倾', -.8, .8, .02], ['s', '大小', .6, 1.5, .02]];
+  const sliders = panel.querySelector('#tune-sliders');
+  const read = panel.querySelector('#tune-read');
+  const show = () => read.textContent = JSON.stringify(STAFF_TUNE);
+  for (const [key, label, min, max, step] of defs) {
+    const row = document.createElement('label');
+    row.style.cssText = 'display:flex;align-items:center;gap:8px;margin:3px 0';
+    row.innerHTML = `<span style="width:64px">${label}</span>`;
+    const input = document.createElement('input');
+    input.type = 'range'; input.min = min; input.max = max; input.step = step; input.value = STAFF_TUNE[key];
+    input.style.flex = '1';
+    input.oninput = () => { STAFF_TUNE[key] = parseFloat(input.value); applyStaffTune(); show(); };
+    row.appendChild(input); sliders.appendChild(row);
+  }
+  show();
+  panel.querySelector('#tune-copy').onclick = async (e) => {
+    try { await navigator.clipboard.writeText(JSON.stringify(STAFF_TUNE)); e.target.textContent = '已复制，去聊天粘贴'; }
+    catch { e.target.textContent = '复制失败，截图发我'; }
+  };
+}
+
 /* ---------- boot ---------- */
 const bootT = performance.now();
 (async () => {
@@ -880,6 +932,7 @@ const bootT = performance.now();
     els.loading.textContent = 'The cavern is ready. 洞窟已就绪';
     camera.position.set(0, 11.5, 19);
     camTarget.set(0, 1.2, 2);
+    if (params.has('tune')) buildTunePanel();
     updateHUD();
     if (params.has('autostart')) startGame();
     if (params.get('debug') === 'win') { startGame(); state.shards = 99; nodes.forEach(n => thawNode(n)); }
