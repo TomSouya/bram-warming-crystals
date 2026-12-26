@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Bram and the Warming Crystals — 布拉姆与暖晶</title>
-<meta name="description" content="A tiny dwarf thaws a frozen underground city with warming crystals. Meshy #SomeonesSanta Wish #9.">
+<meta name="description" content="A tiny dwarf thaws a frozen underground city with warming crystals, one district at a time. Meshy #SomeonesSanta Wish #9.">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.min.js"}}
@@ -12,17 +13,20 @@
 </head>
 <body>
 <canvas id="scene"></canvas>
+<div id="frost"></div>
 
 <!-- HUD: stone plaque bar -->
 <header id="hud" class="hidden">
   <div class="plaque">
+    <div class="stat lvl"><span id="hud-level">1</span><label>Level 关卡</label></div>
     <div class="stat"><span class="ico amber">◆</span><span id="hud-shards">0</span><label>Crystals 暖晶</label></div>
-    <div class="stat"><span class="ico warm">✦</span><span id="hud-thawed">0/6</span><label>Districts 街区</label></div>
-    <div class="stat"><span class="ico gold">♛</span><span id="hud-treasures">0/2</span><label>Treasures 宝藏</label></div>
-    <div class="stat timer"><span class="ico">◷</span><span id="hud-time">3:00</span><label>Festival Bell 钟声</label></div>
+    <div class="stat"><span class="ico gold" id="hud-stars">0/18</span><label>Stars 星</label></div>
+    <div class="stat timer"><span class="ico">◷</span><span id="hud-time">1:15</span><label>Festival Bell 钟声</label></div>
     <button id="btn-mute" aria-label="Mute sound">♪</button>
   </div>
-  <div id="objective">Gather warming-crystal shards, then thaw the frozen lamps.<span>收集暖晶碎片，点亮冰封路灯，解冻整座地下城。</span></div>
+  <div id="coldbar" class="hidden"><div id="coldfill"></div><label>Warmth 体温</label></div>
+  <div id="objective">Gather warming-crystal shards.<span>收集暖晶碎片。</span></div>
+  <div id="wind" class="hidden"><b>➤</b><span>Cold wind 寒风</span></div>
 </header>
 
 <div id="prompt" class="hidden"></div>
@@ -40,29 +44,63 @@
     <p class="wish">Meshy #SomeonesSanta · Wish #9</p>
     <h1>Bram and the<br>Warming Crystals</h1>
     <p class="subtitle">布拉姆与暖晶 · 解冻冰封的地下城</p>
-    <p class="how">The underground city is frozen solid, its festive treasures trapped in ice.
-      Gather <b class="amber">warming-crystal shards ◆</b>, place them at the frozen lamps,
-      and relight every district before the festival bell tolls.</p>
-    <p class="how zh">收集暖晶碎片，安放到冰封路灯上，赶在节日钟声前解冻六个街区，释放冰里的宝藏。</p>
-    <p class="keys"><span>WASD / ←↑→↓</span> move 移动 &nbsp;·&nbsp; <span>E</span> thaw 解冻 &nbsp;·&nbsp; touch joystick 摇杆</p>
-    <button id="btn-start" class="big">Begin the Thaw 开始解冻</button>
+    <p class="how">Six frozen districts. Six warming crystals. Learn a new trick in every district,
+      free the festive treasures trapped in the ice, and relight the great crystal before the bell tolls.</p>
+    <p class="how zh">六个冰封街区，六枚暖晶。每一关学一种新的解冻方法，释放冰里的节日宝藏，最后点亮中央大暖晶。</p>
+    <p class="keys"><span>WASD / ←↑→↓</span> move 移动 &nbsp;·&nbsp; <span>E</span> interact 互动 &nbsp;·&nbsp; touch joystick 摇杆</p>
+    <div id="level-select" class="level-select" aria-label="Choose a level"></div>
+    <div class="row">
+      <button id="btn-start" class="big">Continue 继续</button>
+      <button id="btn-atlas" class="link">Atlas 图鉴</button>
+    </div>
     <p id="loading" class="loading">Carving the cavern… 正在开凿洞窟</p>
   </div>
 </section>
 
-<!-- End plaque -->
-<section id="screen-end" class="screen hidden">
+<!-- Level intro plaque -->
+<section id="screen-intro" class="screen hidden">
   <div class="card">
-    <p class="wish" id="end-kicker">The festival bell tolls</p>
-    <h1 id="end-title">The City Glows Again</h1>
-    <p class="subtitle" id="end-subtitle">地下城重新亮起来了</p>
-    <div id="end-grade">S</div>
-    <div class="end-stats">
-      <div><span id="end-districts">6/6</span><label>Districts thawed 解冻街区</label></div>
-      <div><span id="end-treasures">2/2</span><label>Treasures freed 宝藏</label></div>
-      <div><span id="end-time">0:00</span><label>Time 用时</label></div>
+    <p class="wish" id="intro-num">Level 1</p>
+    <h1 id="intro-name">First Light</h1>
+    <p class="subtitle" id="intro-name-zh">第一盏灯</p>
+    <p class="how" id="intro-goal"></p>
+    <div class="star-list" id="intro-stars"></div>
+    <div class="row">
+      <button id="btn-intro-start" class="big">Begin 开始</button>
+      <button id="btn-intro-back" class="link">Levels 选关</button>
     </div>
-    <button id="btn-restart" class="big">Play Again 再来一局</button>
+  </div>
+</section>
+
+<!-- Level result plaque -->
+<section id="screen-result" class="screen hidden">
+  <div class="card">
+    <p class="wish" id="result-kicker">District thawed</p>
+    <h1 id="result-title">First Light</h1>
+    <p class="subtitle" id="result-subtitle">第一盏灯</p>
+    <div class="stars" id="result-stars"><span>★</span><span>★</span><span>★</span></div>
+    <div class="end-stats">
+      <div><span id="result-time">0:00</span><label>Time 用时</label></div>
+      <div><span id="result-stars-total">0/18</span><label>Total stars 总星数</label></div>
+      <div><span id="result-atlas">0/2</span><label>Atlas 图鉴</label></div>
+    </div>
+    <p id="result-cond" class="result-cond"></p>
+    <div class="row">
+      <button id="btn-next" class="big">Next 下一关</button>
+      <button id="btn-retry" class="link">Retry 重试本关</button>
+      <button id="btn-levels" class="link">Levels 选关</button>
+    </div>
+  </div>
+</section>
+
+<!-- Atlas plaque -->
+<section id="screen-atlas" class="screen hidden">
+  <div class="card">
+    <p class="wish">Treasure Atlas · 宝藏图鉴</p>
+    <h1>Freed from the Ice</h1>
+    <p class="subtitle">冰里的节日宝藏</p>
+    <div id="atlas-list" class="atlas-list"></div>
+    <button id="btn-atlas-back" class="big">Back 返回</button>
   </div>
 </section>
 
